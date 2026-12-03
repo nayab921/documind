@@ -1,0 +1,28 @@
+services:
+  backend:
+    build:
+      context: ./backend
+    ports:
+      - "8000:7860"
+    env_file:
+      - ./backend/.env
+    environment:
+      CHROMA_DIR: /data/chroma_data
+      FRONTEND_ORIGIN: http://localhost:3000
+    volumes:
+      - documind_chroma:/data
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+    depends_on:
+      - backend
+
+volumes:
+  documind_chroma:
