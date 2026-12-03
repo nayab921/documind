@@ -13,8 +13,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends build-essential
 
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt && \
-    mkdir -p "$FASTEMBED_CACHE_PATH" && \
-    python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='BAAI/bge-small-en-v1.5')"
+    mkdir -p "$FASTEMBED_CACHE_PATH"
+
+ARG DOWNLOAD_FASTEMBED_MODEL=false
+RUN if [ "$DOWNLOAD_FASTEMBED_MODEL" = "true" ]; then \
+      python -c "from fastembed import TextEmbedding; TextEmbedding(model_name='BAAI/bge-small-en-v1.5')"; \
+    else \
+      echo "Skipping FastEmbed model download"; \
+    fi
 
 COPY app ./app
 

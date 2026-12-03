@@ -10,6 +10,8 @@ services:
         value: "10000"
       - key: EMBEDDING_PROVIDER
         value: gemini
+      - key: DOWNLOAD_FASTEMBED_MODEL
+        value: "false"
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_EMBEDDING_MODEL
