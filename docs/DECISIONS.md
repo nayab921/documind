@@ -1,3 +1,7 @@
 - Chroma data, uploaded files, and `.env` files remain local and ignored; free hosting should be treated as temporary storage.
 - Python 3.14 is installed for development, while the project targets Python 3.11+ and Docker will use 3.11.
 - The default Groq model is `openai/gpt-oss-20b`, confirmed by the account model list; deployment can override it with `GROQ_MODEL` when Groq changes model availability.
+- Render's free Docker web service is the configured backend target; Vercel hosts the frontend.
+- FastEmbed RSS measured via psutil against a real single-worker local Uvicorn process (10 ms sampling): 130.7 MB at startup, 674.8 MB after a 20-page PDF (100 chunks), and 678.8 MB peak during a real Groq chat request; FastEmbed exceeds Render's 512 MB limit.
+- `EMBEDDING_PROVIDER` defaults to FastEmbed locally; Render selects Gemini `gemini-embedding-001` with 384 dimensions to keep model inference outside the 512 MB service.
+- Render uses `/tmp/chroma_data`; its free filesystem is temporary, so deployed uploads and vectors are not durable.
