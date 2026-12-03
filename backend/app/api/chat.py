@@ -1,4 +1,5 @@
 import json
+import logging
 
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
@@ -12,6 +13,7 @@ from app.services.llm import GroqLLM
 from app.services.rag_pipeline import RagPipeline
 
 router = APIRouter(prefix="/api", tags=["chat"])
+logger = logging.getLogger(__name__)
 limiter = Limiter(key_func=get_remote_address)
 llm = GroqLLM()
 rag = RagPipeline(vector_store, llm)
@@ -24,13 +26,23 @@ async def chat(request: Request, payload: ChatRequest) -> StreamingResponse:
 
     def event_stream():
         try:
-            for token in rag.answer(
+            for chunk in rag.answer(
                 payload.session_id,
                 payload.question,
                 history,
                 settings.top_k,
             ):
-                yield f"data: {json.dumps({'type': 'token', 'text': token})}\n\n"
+                if chunk.content:
+                    yield f"data: {json.dumps({'type': 'token', 'text': chunk.content})}\n\n"
+                if chunk.finish_reason:
+                    finish_event = {
+                        "type": "finish_reason",
+                        "reason": chunk.finish_reason,
+                    }
+                    yield (
+                        "data: "
+                        f"{json.dumps(finish_event)}\n\n"
+                    )
             matches = rag.vector_store.search(
                 payload.session_id,
                 rag.rewrite_question(payload.question, history),
@@ -47,8 +59,14 @@ async def chat(request: Request, payload: ChatRequest) -> StreamingResponse:
             ]
             yield f"data: {json.dumps({'type': 'sources', 'sources': sources})}\n\n"
             yield "data: {\"type\": \"done\"}\n\n"
-        except RuntimeError as exc:
-            yield f"data: {json.dumps({'type': 'error', 'message': str(exc)})}\n\n"
+        except Exception as exc:
+            logger.exception("Chat response stream failed")
+            message = (
+                str(exc)
+                if isinstance(exc, RuntimeError) and str(exc)
+                else "The chat service encountered an error. Please try again."
+            )
+            yield f"data: {json.dumps({'type': 'error', 'message': message})}\n\n"
 
     return StreamingResponse(
         event_stream(),

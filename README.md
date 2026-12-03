@@ -111,7 +111,8 @@ Open `http://localhost:3000`.
 | Variable | Location | Purpose |
 |---|---|---|
 | `GROQ_API_KEY` | backend | Groq authentication secret |
-| `GROQ_MODEL` | backend | Free Groq chat model |
+| `GROQ_MODEL` | backend | Groq chat model; default `openai/gpt-oss-20b`, switchable to `llama-3.3-70b-versatile` |
+| `MAX_ANSWER_TOKENS` | backend | Maximum generated answer tokens; defaults to `2048` |
 | `EMBEDDING_PROVIDER` | backend | `fastembed` locally or `gemini` on Render |
 | `EMBEDDING_MODEL` | backend | Local fastembed model |
 | `GEMINI_API_KEY` | backend | Google AI Studio embedding API secret |

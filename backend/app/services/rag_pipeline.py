@@ -1,4 +1,5 @@
 from app.prompts import RAG_PROMPT, REWRITE_PROMPT
+from app.services.llm import LLMStreamChunk
 from app.services.vector_store import VectorStore
 
 
@@ -20,7 +21,9 @@ class RagPipeline:
         standalone = self.rewrite_question(question, history)
         matches = self.vector_store.search(session_id, standalone, top_k)
         if not matches:
-            yield "I don't know based on the uploaded documents."
+            yield LLMStreamChunk(
+                content="I don't know based on the uploaded documents.",
+            )
             return
 
         context = "\n\n".join(

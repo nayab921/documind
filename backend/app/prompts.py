@@ -8,11 +8,15 @@ History:
 Latest question: {question}
 """
 
-RAG_PROMPT = """Answer the user's question only using the provided context.
-If the answer is not explicitly supported by the context, say exactly:
+RAG_PROMPT = """Answer the user's question using only the provided context.
+Follow the requested format and length when the context supports it. You may
+summarize, paraphrase, or rewrite the context, including for a requested long
+summary; do not pad the answer with repetition. If the context cannot support
+the requested length, give the useful supported detail and say that the
+documents do not provide more information.
+Do not invent names, facts, figures, dates, or citations. If the context does
+not support an answer, say exactly:
 "I don't know based on the uploaded documents."
-Do not invent names, facts, figures, dates, or citations.
-Keep the answer concise and clear.
 
 Context:
 {context}

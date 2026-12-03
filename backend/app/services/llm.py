@@ -1,8 +1,15 @@
 from collections.abc import Iterator
+from dataclasses import dataclass
 
 from groq import Groq
 
 from app.config import settings
+
+
+@dataclass(frozen=True)
+class LLMStreamChunk:
+    content: str = ""
+    finish_reason: str | None = None
 
 
 class GroqLLM:
@@ -19,28 +26,41 @@ class GroqLLM:
             self._client = Groq(api_key=self.api_key)
         return self._client
 
-    def complete(self, system_prompt: str, user_prompt: str) -> str:
-        response = self.client.chat.completions.create(
-            model=self.model,
-            messages=[
+    def _completion_params(self, system_prompt: str, user_prompt: str) -> dict[str, object]:
+        params: dict[str, object] = {
+            "model": self.model,
+            "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": user_prompt},
             ],
-            temperature=0.1,
+            "temperature": 0.1,
+            "max_completion_tokens": settings.max_answer_tokens,
+        }
+        if self.model.startswith("openai/gpt-oss-"):
+            params["reasoning_effort"] = "low"
+            params["reasoning_format"] = "hidden"
+        return params
+
+    def complete(self, system_prompt: str, user_prompt: str) -> str:
+        response = self.client.chat.completions.create(
+            **self._completion_params(system_prompt, user_prompt)
         )
         return response.choices[0].message.content or ""
 
-    def stream(self, system_prompt: str, user_prompt: str) -> Iterator[str]:
-        response = self.client.chat.completions.create(
-            model=self.model,
-            messages=[
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_prompt},
-            ],
-            temperature=0.1,
-            stream=True,
-        )
+    def stream(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+    ) -> Iterator[LLMStreamChunk]:
+        params = self._completion_params(system_prompt, user_prompt)
+        params["stream"] = True
+        response = self.client.chat.completions.create(**params)
         for event in response:
-            delta = event.choices[0].delta.content
-            if delta:
-                yield delta
+            choice = event.choices[0]
+            content = choice.delta.content or ""
+            finish_reason = choice.finish_reason
+            if content or finish_reason:
+                yield LLMStreamChunk(
+                    content=content,
+                    finish_reason=finish_reason,
+                )
