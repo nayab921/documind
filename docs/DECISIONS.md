@@ -1,2 +1,3 @@
 - Chroma data, uploaded files, and `.env` files remain local and ignored; free hosting should be treated as temporary storage.
 - Python 3.14 is installed for development, while the project targets Python 3.11+ and Docker will use 3.11.
+- The default Groq model is `llama-3.1-8b-instant`; deployment can override it with `GROQ_MODEL` when Groq changes model availability.

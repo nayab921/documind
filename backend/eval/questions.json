@@ -1,0 +1,17 @@
+[
+  {"question":"What is DocuMind?","expected_answer":"A privacy-friendly PDF research assistant","page":1},
+  {"question":"When was the project created?","expected_answer":"2026","page":1},
+  {"question":"Who is the project designed for?","expected_answer":"students and small teams","page":1},
+  {"question":"What happens before an answer is generated?","expected_answer":"Relevant evidence is retrieved","page":1},
+  {"question":"How many PDF files can a user upload?","expected_answer":"Ten PDF files","page":2},
+  {"question":"What is the maximum PDF size?","expected_answer":"Ten megabytes","page":2},
+  {"question":"How long are session records stored?","expected_answer":"Twenty-four hours","page":2},
+  {"question":"What does each answer include?","expected_answer":"Filename and page citations","page":2},
+  {"question":"Where does the backend run?","expected_answer":"A Hugging Face Docker Space","page":3},
+  {"question":"Where is the frontend deployed?","expected_answer":"Vercel","page":3},
+  {"question":"Which provider supplies the language model?","expected_answer":"Groq","page":3},
+  {"question":"How are vector embeddings created?","expected_answer":"FastEmbed creates local embeddings","page":3},
+  {"question":"Is the embedding service paid?","expected_answer":"It uses no paid API","page":3},
+  {"question":"What is the project type?","expected_answer":"PDF research assistant","page":1},
+  {"question":"Which deployment platform hosts the frontend?","expected_answer":"Vercel","page":3}
+]
