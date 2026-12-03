@@ -1,0 +1,1 @@
+- No unresolved implementation decisions yet; professional defaults will be recorded here as work proceeds.
