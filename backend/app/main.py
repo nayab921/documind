@@ -1,10 +1,22 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.api.documents import router as documents_router
 from app.api.health import router as health_router
 from app.config import settings
 
-app = FastAPI(title="DocuMind API", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    from app.api.documents import vector_store
+
+    vector_store.cleanup_old_sessions(hours=24)
+    yield
+
+
+app = FastAPI(title="DocuMind API", version="0.1.0", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -15,4 +27,5 @@ app.add_middleware(
 )
 
 app.include_router(health_router)
+app.include_router(documents_router)
 
