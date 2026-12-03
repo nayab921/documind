@@ -28,6 +28,37 @@ class VectorStore:
         )
         self.embedder = embedder
 
+    def search(
+        self,
+        session_id: str,
+        query: str,
+        top_k: int,
+    ) -> list[dict]:
+        embedding = self.embedder.embed_query(query)
+        result = self.collection.query(
+            query_embeddings=[embedding],
+            n_results=top_k,
+            where={"session_id": session_id},
+            include=["documents", "metadatas", "distances"],
+        )
+        matches: list[dict] = []
+        for document, metadata, distance in zip(
+            result["documents"][0],
+            result["metadatas"][0],
+            result["distances"][0],
+            strict=True,
+        ):
+            matches.append(
+                {
+                    "text": document,
+                    "filename": metadata["filename"],
+                    "page_number": metadata["page_number"],
+                    "doc_id": metadata["doc_id"],
+                    "distance": distance,
+                }
+            )
+        return matches
+
     def add_document(
         self,
         session_id: str,
