@@ -20,7 +20,7 @@ PAGES = [
     ),
     (
         "Deployment",
-        "The backend runs on a Hugging Face Docker Space.",
+        "The backend runs on a Render free web service.",
         "The frontend is deployed on Vercel.",
         "Groq provides the free-tier language model.",
         "FastEmbed creates local vector embeddings without a paid API.",

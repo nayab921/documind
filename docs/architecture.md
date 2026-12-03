@@ -6,7 +6,7 @@ flowchart LR
   F -->|PDF upload| B[FastAPI backend]
   B -->|Page text| C[PDF loader]
   C --> S[RecursiveCharacterTextSplitter]
-  S --> E[FastEmbed bge-small-en-v1.5]
+  S --> E[FastEmbed locally or Gemini on Render]
   E --> V[(Persistent ChromaDB)]
   F -->|Question + history| B
   B -->|Standalone question| E

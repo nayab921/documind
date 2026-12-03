@@ -6,6 +6,7 @@ Chat with your PDFs through a grounded, citation-aware RAG application.
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Next.js](https://img.shields.io/badge/next.js-16-black)
+![Render](https://img.shields.io/badge/backend-Render%20Free-46E3B7?logo=render&logoColor=black)
 
 ## Live Demo
 
@@ -20,6 +21,7 @@ Screenshot or GIF placeholder: add `docs/screenshot.png` or `docs/demo.gif` here
 - Drag-and-drop PDF upload, validation, and 10 MB limits
 - Page-aware chunking, local embeddings, and persistent ChromaDB storage
 - Browser-session isolation and 24-hour cleanup
+- FastEmbed locally and Gemini embeddings for the memory-limited Render free instance
 - Grounded Groq answers with streaming SSE responses
 - Filename/page citations with exact chunk previews
 - Follow-up question rewriting and chat history
@@ -32,7 +34,7 @@ Screenshot or GIF placeholder: add `docs/screenshot.png` or `docs/demo.gif` here
 ```mermaid
 flowchart LR
   PDF[PDFs] --> UP[Upload] --> EX[Page extraction] --> CH[Chunking]
-  CH --> EMB[FastEmbed embeddings] --> CHROMA[(ChromaDB)]
+  CH --> EMB[FastEmbed locally or Gemini on Render] --> CHROMA[(ChromaDB)]
   Q[Question] --> RE[Rewrite + embed] --> RET[Top-k retrieval]
   CHROMA --> RET --> PROMPT[Grounded prompt] --> GROQ[Groq LLM]
   GROQ --> SSE[Streaming answer + citations]
@@ -44,12 +46,12 @@ flowchart LR
 |---|---|
 | Backend | Python, FastAPI, Uvicorn |
 | PDF/chunks | pypdf, LangChain text splitters |
-| Embeddings | fastembed, `BAAI/bge-small-en-v1.5` |
+| Embeddings | FastEmbed locally; Gemini `gemini-embedding-001` on Render |
 | Vector store | ChromaDB |
 | LLM | Groq SDK |
 | Frontend | Next.js App Router, TypeScript, Tailwind |
 | Markdown | react-markdown |
-| Deployment | Hugging Face Docker Space, Vercel |
+| Deployment | Render free Docker web service, Vercel |
 
 ## How RAG Works
 
@@ -58,6 +60,14 @@ flowchart LR
 3. Each chunk is embedded and stored with filename/page metadata.
 4. The question is embedded and matched to the top-k session-only chunks.
 5. Groq receives only that context and streams a grounded answer with citations.
+
+## Deployment
+
+The backend runs as a free Docker web service on Render, and the frontend
+deploys to Vercel. Follow the [beginner deployment guide](docs/DEPLOYMENT.md).
+Render's free service sleeps after 15 minutes without traffic, so the first
+request after sleep can take about a minute. It has 512 MB RAM and temporary
+disk; uploaded documents can reset after restarts or redeploys.
 
 ## Evaluation
 
@@ -102,7 +112,10 @@ Open `http://localhost:3000`.
 |---|---|---|
 | `GROQ_API_KEY` | backend | Groq authentication secret |
 | `GROQ_MODEL` | backend | Free Groq chat model |
+| `EMBEDDING_PROVIDER` | backend | `fastembed` locally or `gemini` on Render |
 | `EMBEDDING_MODEL` | backend | Local fastembed model |
+| `GEMINI_API_KEY` | backend | Google AI Studio embedding API secret |
+| `GEMINI_EMBEDDING_MODEL` | backend | Gemini embedding model |
 | `CHROMA_DIR` | backend | Persistent Chroma data path |
 | `CHUNK_SIZE` | backend | Characters per chunk |
 | `CHUNK_OVERLAP` | backend | Overlap between chunks |
