@@ -6,7 +6,7 @@
 2. Open **New Space**, select **Docker**, choose a free CPU tier, and set the SDK to **Docker**.
 3. Connect or push this repository. Set the Space root to `backend`, or configure the repository so `backend/Dockerfile` is used.
 4. In the Space **Settings → Variables and secrets**, add `GROQ_API_KEY` as a secret.
-5. Optionally add `GROQ_MODEL=llama-3.1-8b-instant`, `FRONTEND_ORIGIN=https://your-vercel-app.vercel.app`, and the embedding/size settings.
+5. Optionally add `GROQ_MODEL=openai/gpt-oss-20b`, `FRONTEND_ORIGIN=https://your-vercel-app.vercel.app`, and the embedding/size settings.
 6. Wait for the Space build to finish, then open `https://YOUR-SPACE.hf.space/docs`.
 7. Free Spaces may sleep, and the `/data` storage is not guaranteed to persist across rebuilds or provider maintenance.
 
