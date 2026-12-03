@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 
 type DocumentInfo = {
@@ -24,6 +24,7 @@ type ChatMessage = {
 };
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+const BACKEND_WAKE_TIMEOUT_MS = 90_000;
 
 function getSessionId() {
   const existing = localStorage.getItem("documind-session");
@@ -33,6 +34,37 @@ function getSessionId() {
   return id;
 }
 
+async function waitForBackend(
+  onWaking: () => void,
+  onReady: () => void,
+): Promise<void> {
+  const deadline = Date.now() + BACKEND_WAKE_TIMEOUT_MS;
+  onWaking();
+
+  while (Date.now() < deadline) {
+    const remainingMs = deadline - Date.now();
+    try {
+      const response = await fetch(`${API_URL}/api/health`, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(Math.min(5_000, remainingMs)),
+      });
+      if (response.ok) {
+        onReady();
+        return;
+      }
+    } catch {
+      // A sleeping free service may refuse connections until it has restarted.
+    }
+
+    const retryDelayMs = Math.min(2_000, Math.max(0, deadline - Date.now()));
+    if (retryDelayMs > 0) {
+      await new Promise((resolve) => setTimeout(resolve, retryDelayMs));
+    }
+  }
+
+  throw new Error("The server did not wake up within 90 seconds. Please try again.");
+}
+
 export default function Home() {
   const [sessionId, setSessionId] = useState("");
   const [documents, setDocuments] = useState<DocumentInfo[]>([]);
@@ -40,16 +72,31 @@ export default function Home() {
   const [question, setQuestion] = useState("");
   const [uploading, setUploading] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [backendStatus, setBackendStatus] = useState<"waking" | "ready" | "unavailable">("waking");
   const [error, setError] = useState("");
   const [selectedSource, setSelectedSource] = useState<Source | null>(null);
   const [dark, setDark] = useState(true);
   const fileInput = useRef<HTMLInputElement>(null);
 
-  async function loadDocuments(id: string) {
+  const ensureBackendAwake = useCallback(async () => {
+    setBackendStatus("waking");
+    try {
+      await waitForBackend(
+        () => setBackendStatus("waking"),
+        () => setBackendStatus("ready"),
+      );
+    } catch (err) {
+      setBackendStatus("unavailable");
+      throw err;
+    }
+  }, []);
+
+  const loadDocuments = useCallback(async (id: string) => {
+    await ensureBackendAwake();
     const response = await fetch(`${API_URL}/api/documents?session_id=${encodeURIComponent(id)}`);
     if (!response.ok) throw new Error("Could not load documents.");
     setDocuments(await response.json());
-  }
+  }, [ensureBackendAwake]);
 
   useEffect(() => {
     const id = getSessionId();
@@ -57,7 +104,7 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setSessionId(id);
     loadDocuments(id).catch((err: Error) => setError(err.message));
-  }, []);
+  }, [loadDocuments]);
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", dark);
@@ -68,6 +115,7 @@ export default function Home() {
     setUploading(true);
     setError("");
     try {
+      await ensureBackendAwake();
       for (const file of Array.from(files)) {
         if (!file.name.toLowerCase().endsWith(".pdf")) {
           throw new Error(`${file.name} is not a PDF.`);
@@ -94,6 +142,12 @@ export default function Home() {
   }
 
   async function deleteDocument(docId: string) {
+    try {
+      await ensureBackendAwake();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The backend is unavailable.");
+      return;
+    }
     const response = await fetch(
       `${API_URL}/api/documents/${docId}?session_id=${encodeURIComponent(sessionId)}`,
       { method: "DELETE" },
@@ -115,6 +169,7 @@ export default function Home() {
     setAsking(true);
     setError("");
     try {
+      await ensureBackendAwake();
       const response = await fetch(`${API_URL}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -178,6 +233,16 @@ export default function Home() {
       </header>
 
       <div className="mx-auto grid max-w-7xl gap-4 p-4 md:grid-cols-[280px_minmax(0,1fr)]">
+        {backendStatus === "waking" ? (
+          <div role="status" className="col-span-full rounded-xl border border-amber-400/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+            Waking up the server, please wait...
+          </div>
+        ) : null}
+        {backendStatus === "unavailable" ? (
+          <div role="alert" className="col-span-full rounded-xl border border-red-400/30 bg-red-500/10 px-4 py-3 text-sm text-red-100">
+            The server is still unavailable. Please try again shortly.
+          </div>
+        ) : null}
         <aside className="rounded-2xl border border-white/10 bg-slate-900 p-4">
           <div
             onDragOver={(event) => event.preventDefault()}
