@@ -1,1 +1,2 @@
-- No unresolved implementation decisions yet; professional defaults will be recorded here as work proceeds.
+- Chroma data, uploaded files, and `.env` files remain local and ignored; free hosting should be treated as temporary storage.
+- Python 3.14 is installed for development, while the project targets Python 3.11+ and Docker will use 3.11.
