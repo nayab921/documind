@@ -5,3 +5,4 @@
 - FastEmbed RSS measured via psutil against a real single-worker local Uvicorn process (10 ms sampling): 130.7 MB at startup, 674.8 MB after a 20-page PDF (100 chunks), and 678.8 MB peak during a real Groq chat request; FastEmbed exceeds Render's 512 MB limit.
 - `EMBEDDING_PROVIDER` defaults to FastEmbed locally; Render selects Gemini `gemini-embedding-001` with 384 dimensions to keep model inference outside the 512 MB service.
 - Render uses `/tmp/chroma_data`; its free filesystem is temporary, so deployed uploads and vectors are not durable.
+- `backend/.env` contained only `GROQ_API_KEY` when Gemini profiling was requested; do not report Gemini ingestion/chat RSS until a real `GEMINI_API_KEY` is configured.

@@ -1,3 +1,4 @@
+import httpx
 import pytest
 
 from app.config import Settings
@@ -57,6 +58,50 @@ def test_gemini_rejects_mismatched_response_count(monkeypatch) -> None:
 
     with pytest.raises(RuntimeError, match="unexpected number of embeddings"):
         embedder.embed_documents(["one"])
+
+
+def test_gemini_retries_rate_limits_with_exponential_backoff(monkeypatch) -> None:
+    calls = 0
+    delays: list[float] = []
+    success = FakeResponse([{"values": [0.25] * GEMINI_EMBEDDING_DIMENSIONS}])
+
+    def fake_post(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        if calls < 3:
+            request = httpx.Request("POST", "https://example.test")
+            return httpx.Response(429, request=request)
+        return success
+
+    monkeypatch.setattr("app.services.embedder.httpx.post", fake_post)
+    monkeypatch.setattr("app.services.embedder.time.sleep", delays.append)
+    embedder = Embedder(provider="gemini", api_key="test-key")
+
+    assert len(embedder.embed_documents(["one"])) == 1
+    assert calls == 3
+    assert delays == [1.0, 2.0]
+
+
+def test_gemini_does_not_import_fastembed(monkeypatch) -> None:
+    import builtins
+
+    response = httpx.Response(
+        200,
+        json={"embeddings": [{"values": [0.25] * GEMINI_EMBEDDING_DIMENSIONS}]},
+        request=httpx.Request("POST", "https://example.test"),
+    )
+    monkeypatch.setattr("app.services.embedder.httpx.post", lambda *args, **kwargs: response)
+    original_import = builtins.__import__
+
+    def import_without_fastembed(name, *args, **kwargs):
+        if name == "fastembed":
+            raise AssertionError("Gemini provider must not import fastembed.")
+        return original_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", import_without_fastembed)
+    embedder = Embedder(provider="gemini", api_key="test-key")
+
+    assert embedder.embed_query("question") is not None
 
 
 def test_fastembed_is_the_local_default_and_loads_lazily(monkeypatch) -> None:

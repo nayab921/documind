@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from typing import TYPE_CHECKING, Protocol
 
 import httpx
@@ -11,6 +12,9 @@ if TYPE_CHECKING:
 
 GEMINI_EMBEDDING_DIMENSIONS = 384
 GEMINI_BATCH_SIZE = 100
+GEMINI_MAX_ATTEMPTS = 5
+GEMINI_RETRY_BASE_SECONDS = 1.0
+GEMINI_RETRY_MAX_SECONDS = 16.0
 
 
 class EmbeddingBackend(Protocol):
@@ -50,27 +54,50 @@ class GeminiBackend:
             f"models/{model_name}:batchEmbedContents"
         )
 
+    def _post_batch(self, batch: list[str], task_type: str) -> httpx.Response:
+        payload = {
+            "requests": [
+                {
+                    "model": f"models/{self.model_name}",
+                    "content": {"parts": [{"text": text}]},
+                    "taskType": task_type,
+                    "outputDimensionality": GEMINI_EMBEDDING_DIMENSIONS,
+                }
+                for text in batch
+            ]
+        }
+        for attempt in range(GEMINI_MAX_ATTEMPTS):
+            response = httpx.post(
+                self.endpoint,
+                headers={"x-goog-api-key": self.api_key},
+                json=payload,
+                timeout=60.0,
+            )
+            try:
+                response.raise_for_status()
+            except httpx.HTTPStatusError as exc:
+                if exc.response.status_code != 429 or attempt == GEMINI_MAX_ATTEMPTS - 1:
+                    raise
+                retry_after = exc.response.headers.get("Retry-After")
+                try:
+                    delay = float(retry_after) if retry_after is not None else None
+                except ValueError:
+                    delay = None
+                if delay is None:
+                    delay = min(
+                        GEMINI_RETRY_BASE_SECONDS * (2**attempt),
+                        GEMINI_RETRY_MAX_SECONDS,
+                    )
+                time.sleep(min(max(delay, 0), GEMINI_RETRY_MAX_SECONDS))
+            else:
+                return response
+        raise RuntimeError("Gemini embedding retry loop ended unexpectedly.")
+
     def _embed(self, texts: list[str], task_type: str) -> list[list[float]]:
         embeddings: list[list[float]] = []
         for start in range(0, len(texts), GEMINI_BATCH_SIZE):
             batch = texts[start : start + GEMINI_BATCH_SIZE]
-            response = httpx.post(
-                self.endpoint,
-                headers={"x-goog-api-key": self.api_key},
-                json={
-                    "requests": [
-                        {
-                            "model": f"models/{self.model_name}",
-                            "content": {"parts": [{"text": text}]},
-                            "taskType": task_type,
-                            "outputDimensionality": GEMINI_EMBEDDING_DIMENSIONS,
-                        }
-                        for text in batch
-                    ]
-                },
-                timeout=60.0,
-            )
-            response.raise_for_status()
+            response = self._post_batch(batch, task_type)
             payload = response.json()
             batch_embeddings = payload["embeddings"]
             if len(batch_embeddings) != len(batch):
